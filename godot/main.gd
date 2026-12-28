@@ -320,6 +320,9 @@ func _add_test_button(parent: HBoxContainer, label: String, fen: String) -> void
     button.text = label
     button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     button.pressed.connect(func() -> void:
+        if waiting_for_engine or waiting_for_perft:
+            print("[gui] Wait for the current engine operation before switching positions.")
+            return
         if fen.is_empty():
             _load_standard_position()
         else:
