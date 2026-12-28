@@ -53,6 +53,7 @@ var result_label: Label
 var active_fen := ""
 var promotion_popup: PopupMenu
 var pending_promotion_move := ""
+var opening_black_move := ""
 
 @onready var board_grid: GridContainer = $Board
 
@@ -172,6 +173,8 @@ func _handle_engine_line(line: String) -> void:
 
         if total == 0:
             _finish_game_with_no_player_moves()
+        elif not opening_black_move.is_empty() and move_history.is_empty():
+            _start_black_test_move()
         return
 
     if line == "readyok":
@@ -310,12 +313,13 @@ func _create_test_controls() -> void:
     controls.add_child(title)
 
     _add_test_button(controls, "Standard", "")
-    _add_test_button(controls, "Promotion", "7k/P7/8/8/8/8/8/7K w - - 0 1")
-    _add_test_button(controls, "Castling", "4k3/8/8/8/8/8/8/4K2R w K - 0 1")
-    _add_test_button(controls, "En passant", "7k/8/8/3pP3/8/8/8/7K w - d6 0 1")
+    _add_test_button(controls, "Promotion", "7k/P7/8/8/8/8/8/7K b - - 0 1", "h8g8")
+    _add_test_button(controls, "Castle short", "4k3/8/8/8/8/8/8/4K2R b K - 0 1", "e8d7")
+    _add_test_button(controls, "Castle long", "4k3/8/8/8/8/8/8/R3K3 b Q - 0 1", "e8d7")
+    _add_test_button(controls, "En passant", "7k/3p4/8/4P3/8/8/8/7K b - - 0 1", "d7d5")
 
 
-func _add_test_button(parent: HBoxContainer, label: String, fen: String) -> void:
+func _add_test_button(parent: HBoxContainer, label: String, fen: String, black_first_move: String = "") -> void:
     var button := Button.new()
     button.text = label
     button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -326,7 +330,7 @@ func _add_test_button(parent: HBoxContainer, label: String, fen: String) -> void
         if fen.is_empty():
             _load_standard_position()
         else:
-            _load_test_position(fen)
+            _load_test_position(fen, black_first_move)
     )
     parent.add_child(button)
 
@@ -354,20 +358,21 @@ func _on_promotion_selected(id: int) -> void:
 func _load_standard_position() -> void:
     _send_command("stop")
     active_fen = ""
+    opening_black_move = ""
     move_history.clear()
     _initialize_board()
     _reset_position_state()
 
 
-func _load_test_position(fen: String) -> void:
+func _load_test_position(fen: String, black_first_move: String) -> void:
     var fields := fen.split(" ", false)
     if fields.size() != 6:
         push_error("[gui] Invalid test-position FEN.")
         return
 
     var rows := fields[0].split("/")
-    if rows.size() != 8 or fields[1] != "w":
-        push_error("[gui] Test positions must be valid FENs with White to move.")
+    if rows.size() != 8 or fields[1] != "b":
+        push_error("[gui] Test positions must be valid FENs with Black to move.")
         return
 
     var next_board: Dictionary = {}
@@ -406,8 +411,26 @@ func _load_test_position(fen: String) -> void:
     _send_command("stop")
     board_state = next_board
     active_fen = fen
+    opening_black_move = black_first_move
     move_history.clear()
     _reset_position_state()
+
+
+func _start_black_test_move() -> void:
+    if opening_black_move.is_empty() or not legal_moves.has(opening_black_move):
+        push_error("[gui] The configured Black opening move is not legal in this test position.")
+        opening_black_move = ""
+        return
+
+    var move: String = opening_black_move
+    opening_black_move = ""
+    previous_board = board_state.duplicate(true)
+    previous_history = move_history.duplicate()
+    waiting_for_engine = true
+    engine_timeout_timer = 0.0
+    _send_command(_build_position_command())
+    _send_command("go searchmoves " + move + " movetime 500")
+    print("[gui] Black test move sent: ", move)
 
 
 func _reset_position_state() -> void:
