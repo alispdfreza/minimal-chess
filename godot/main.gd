@@ -428,6 +428,13 @@ func _apply_uci_move_to_board(move: String) -> bool:
     if moving_piece.is_empty():
         return false
 
+    # Validate promotion notation before changing the board.
+    var promoted_piece := ""
+    if move.length() == 5:
+        promoted_piece = move.substr(4, 1).to_lower()
+        if not ["q", "r", "b", "n"].has(promoted_piece) or moving_piece.to_lower() != "p":
+            return false
+
     # En passant: a pawn may capture diagonally onto an empty square.
     if moving_piece.to_lower() == "p" and from_position.x != to_position.x:
         if String(board_state.get(to_position, "")).is_empty():
@@ -445,10 +452,7 @@ func _apply_uci_move_to_board(move: String) -> bool:
     board_state[from_position] = ""
 
     # UCI promotion suffixes are q, r, b, or n.
-    if move.length() == 5:
-        var promoted_piece := move.substr(4, 1).to_lower()
-        if not ["q", "r", "b", "n"].has(promoted_piece) or moving_piece.to_lower() != "p":
-            return false
+    if not promoted_piece.is_empty():
         board_state[to_position] = promoted_piece.to_upper() if moving_piece == "P" else promoted_piece
     else:
         board_state[to_position] = moving_piece
