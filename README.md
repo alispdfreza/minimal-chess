@@ -85,7 +85,7 @@ godot --path godot
 
 You can also open the `godot/` directory in the Godot editor and run the main scene.
 
-At the bottom of the board, use **Test positions** to load a ready-made scenario. **Promotion** places a white pawn on a7, **Castling** lets you test kingside castling, and **En passant** sets up the immediate en-passant capture. Stockfish remains the opponent in each scenario. Choose the promotion piece from the popup when a pawn reaches the last rank. Select **Standard** to return to a normal game.
+At the bottom of the board, use **Test positions** to load a ready-made scenario. In each test, Black makes a prepared opening move first, then you play White: **Promotion** lets you promote the pawn on a7; **Castle short** and **Castle long** let you test kingside and queenside castling; and **En passant** has Black advance the d-pawn two squares so you can capture it en passant. The opening moves are constrained to keep each demonstration reproducible, after which Stockfish responds normally. Choose the promotion piece from the popup when a pawn reaches the last rank. Select **Standard** to return to a normal game.
 
 The bridge listens on `127.0.0.1:7070` and waits for the Godot client to send its first UCI command. Start the bridge before launching the game.
 
