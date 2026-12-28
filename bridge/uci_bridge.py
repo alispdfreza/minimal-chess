@@ -2,10 +2,12 @@ import socket
 import subprocess
 import threading
 import sys
+from pathlib import Path
 
 
 UDP_PORT = 7070
-ENGINE_PATH = "../engine/stockfish"
+BRIDGE_DIR = Path(__file__).resolve().parent
+ENGINE_PATH = BRIDGE_DIR.parent / "engine" / "stockfish"
 
 
 def write_command(engine, command):
@@ -141,12 +143,11 @@ def main():
         print(f"[bridge] First client: {client_address}", flush=True)
         print(f"[bridge] First command: {first_command}", flush=True)
 
-        # The bridge is expected to be started from the project root.
-        # With cwd="bridge", ../engine/stockfish resolves to the project engine folder.
+        # Resolve paths from this script so the launch directory does not matter.
         try:
             engine = subprocess.Popen(
-                [ENGINE_PATH],
-                cwd="bridge",
+                [str(ENGINE_PATH)],
+                cwd=str(BRIDGE_DIR),
                 stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
