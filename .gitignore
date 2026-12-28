@@ -1,0 +1,8 @@
+# Godot 4 generated cache / editor state
+.godot/
+
+# Local backups
+*.bak
+*.tmp
+
+engine/
