@@ -65,7 +65,7 @@ minimal-chess/
    chmod +x engine/stockfish
    ```
 
-   The engine binary is intentionally not committed to this repository. The bridge currently uses the executable path `../engine/stockfish` and starts it with the repository's `bridge` directory as its working directory. If your downloaded binary has a different name or path (for example, on Windows), update `ENGINE_PATH` in `bridge/uci_bridge.py`.
+   The engine binary is intentionally not committed to this repository. The bridge resolves `engine/stockfish` relative to `bridge/uci_bridge.py`, so it can be launched from any working directory. If your downloaded binary has a different name or path (for example, on Windows), update `ENGINE_PATH` near the top of `bridge/uci_bridge.py`.
 
 ## Run
 
@@ -99,7 +99,7 @@ The bridge is designed for one local game client at a time.
 
 - **UDP address:** `127.0.0.1`
 - **UDP port:** `7070`
-- **Engine executable:** `../engine/stockfish` (resolved from the bridge working directory)
+- **Engine executable:** `engine/stockfish` (resolved relative to `bridge/uci_bridge.py`)
 - **Godot main scene:** `res://main.tscn`
 
 ## Development notes
