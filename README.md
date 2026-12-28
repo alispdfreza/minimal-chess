@@ -9,7 +9,6 @@ The Godot application provides the chessboard and player interface. A small Pyth
 - Interactive 8×8 chessboard.
 - Legal move highlighting and move validation powered by Stockfish.
 - Play against the Stockfish engine.
-- Built-in test positions for promotion, castling, and en passant.
 - Promotion picker for queen, rook, bishop, or knight.
 - Engine responses and move generation through the UCI protocol.
 - Piece textures for both sides.
@@ -85,7 +84,7 @@ godot --path godot
 
 You can also open the `godot/` directory in the Godot editor and run the main scene.
 
-At the bottom of the board, use **Test positions** to load a ready-made scenario. In each test, Black makes a prepared opening move first, then you play White: **Promotion** lets you promote the pawn on a7; **Castle short** and **Castle long** let you test kingside and queenside castling; and **En passant** has Black advance the d-pawn two squares so you can capture it en passant. The opening moves are constrained to keep each demonstration reproducible, after which Stockfish responds normally. Choose the promotion piece from the popup when a pawn reaches the last rank. Select **Standard** to return to a normal game.
+When a pawn reaches the last rank, choose its promotion piece from the popup. The game starts from the standard chess position.
 
 The bridge listens on `127.0.0.1:7070` and waits for the Godot client to send its first UCI command. Start the bridge before launching the game.
 
