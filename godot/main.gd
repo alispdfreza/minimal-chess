@@ -345,7 +345,7 @@ func _on_promotion_selected(id: int) -> void:
     var suffixes := ["q", "r", "b", "n"]
     if id < 0 or id >= suffixes.size() or pending_promotion_move.is_empty():
         return
-    var move := pending_promotion_move + suffixes[id]
+    var move: String = pending_promotion_move + str(suffixes[id])
     pending_promotion_move = ""
     if legal_moves.has(move):
         send_player_move(move)
