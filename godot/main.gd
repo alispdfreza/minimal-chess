@@ -50,6 +50,9 @@ var engine_timeout_timer := 0.0
 var dot_style: StyleBoxFlat
 var ring_style: StyleBoxFlat
 var result_label: Label
+var active_fen := ""
+var promotion_popup: PopupMenu
+var pending_promotion_move := ""
 
 @onready var board_grid: GridContainer = $Board
 
@@ -116,6 +119,8 @@ func _ready() -> void:
     _initialize_board()
     _configure_squares()
     _create_result_label()
+    _create_test_controls()
+    _create_promotion_popup()
     render_board()
 
     print("[gui] UDP socket bound. Sending commands to the bridge.")
@@ -196,15 +201,17 @@ func _is_perft_move_line(line: String) -> bool:
     return true
 
 
+func _build_position_command() -> String:
+    var cmd := "position startpos" if active_fen.is_empty() else "position fen " + active_fen
+    if move_history.size() > 0:
+        cmd += " moves " + " ".join(PackedStringArray(move_history))
+    return cmd
+
+
 func _request_legal_moves() -> void:
     legal_moves.clear()
     waiting_for_perft = true
-
-    var cmd := "position startpos"
-    if move_history.size() > 0:
-        cmd += " moves " + " ".join(PackedStringArray(move_history))
-
-    _send_command(cmd)
+    _send_command(_build_position_command())
     _send_command("go perft 1")
 
 
@@ -284,6 +291,136 @@ func _configure_squares() -> void:
         ring.offset_bottom = 0.0
         ring.visible = false
         square.add_child(ring)
+
+
+func _create_test_controls() -> void:
+    var controls := HBoxContainer.new()
+    controls.name = "TestControls"
+    controls.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+    controls.offset_top = -42.0
+    controls.offset_bottom = -6.0
+    controls.offset_left = 8.0
+    controls.offset_right = -8.0
+    controls.add_theme_constant_override("separation", 6)
+    add_child(controls)
+
+    var title := Label.new()
+    title.text = "Test positions:"
+    title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+    controls.add_child(title)
+
+    _add_test_button(controls, "Standard", "")
+    _add_test_button(controls, "Promotion", "7k/P7/8/8/8/8/8/7K w - - 0 1")
+    _add_test_button(controls, "Castling", "4k3/8/8/8/8/8/8/4K2R w K - 0 1")
+    _add_test_button(controls, "En passant", "7k/8/8/3pP3/8/8/8/7K w - d6 0 1")
+
+
+func _add_test_button(parent: HBoxContainer, label: String, fen: String) -> void:
+    var button := Button.new()
+    button.text = label
+    button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    button.pressed.connect(func() -> void:
+        if fen.is_empty():
+            _load_standard_position()
+        else:
+            _load_test_position(fen)
+    )
+    parent.add_child(button)
+
+
+func _create_promotion_popup() -> void:
+    promotion_popup = PopupMenu.new()
+    promotion_popup.add_item("Queen", 0)
+    promotion_popup.add_item("Rook", 1)
+    promotion_popup.add_item("Bishop", 2)
+    promotion_popup.add_item("Knight", 3)
+    promotion_popup.id_pressed.connect(_on_promotion_selected)
+    add_child(promotion_popup)
+
+
+func _on_promotion_selected(id: int) -> void:
+    var suffixes := ["q", "r", "b", "n"]
+    if id < 0 or id >= suffixes.size() or pending_promotion_move.is_empty():
+        return
+    var move := pending_promotion_move + suffixes[id]
+    pending_promotion_move = ""
+    if legal_moves.has(move):
+        send_player_move(move)
+
+
+func _load_standard_position() -> void:
+    _send_command("stop")
+    active_fen = ""
+    move_history.clear()
+    _initialize_board()
+    _reset_position_state()
+
+
+func _load_test_position(fen: String) -> void:
+    var fields := fen.split(" ", false)
+    if fields.size() != 6:
+        push_error("[gui] Invalid test-position FEN.")
+        return
+
+    var rows := fields[0].split("/")
+    if rows.size() != 8 or fields[1] != "w":
+        push_error("[gui] Test positions must be valid FENs with White to move.")
+        return
+
+    var next_board: Dictionary = {}
+    for rank in range(8):
+        for file in range(8):
+            next_board[Vector2i(file, rank)] = ""
+
+    for row_index in range(8):
+        var file := 0
+        var row: String = rows[row_index]
+        for char_index in range(row.length()):
+            var token := row.substr(char_index, 1)
+            if token.is_valid_int():
+                file += token.to_int()
+            else:
+                if not "prnbqkPRNBQK".contains(token) or file >= 8:
+                    push_error("[gui] Invalid piece in test-position FEN.")
+                    return
+                next_board[Vector2i(file, 7 - row_index)] = token
+                file += 1
+        if file != 8:
+            push_error("[gui] Invalid rank in test-position FEN.")
+            return
+
+    var white_kings := 0
+    var black_kings := 0
+    for piece in next_board.values():
+        if piece == "K":
+            white_kings += 1
+        elif piece == "k":
+            black_kings += 1
+    if white_kings != 1 or black_kings != 1:
+        push_error("[gui] Test position must contain one king per side.")
+        return
+
+    _send_command("stop")
+    board_state = next_board
+    active_fen = fen
+    move_history.clear()
+    _reset_position_state()
+
+
+func _reset_position_state() -> void:
+    selected_square = INVALID_SQUARE
+    waiting_for_engine = false
+    waiting_for_perft = false
+    game_over = false
+    engine_timeout_timer = 0.0
+    legal_moves.clear()
+    pending_promotion_move = ""
+    if promotion_popup != null:
+        promotion_popup.hide()
+    if result_label != null:
+        result_label.hide()
+    render_board()
+    _request_legal_moves()
 
 
 func _create_result_label() -> void:
@@ -380,7 +517,9 @@ func on_square_clicked(position: Vector2i) -> void:
     var candidate := from_uci + to_uci
 
     if not legal_moves.has(candidate) and legal_moves.has(candidate + "q"):
-        candidate += "q"
+        pending_promotion_move = candidate
+        promotion_popup.popup_centered()
+        return
 
     if not legal_moves.has(candidate):
         print("[gui] Illegal move rejected: ", candidate)
@@ -477,11 +616,7 @@ func send_player_move(move: String) -> void:
     engine_timeout_timer = 0.0
     render_board()
 
-    var cmd := "position startpos"
-    if move_history.size() > 0:
-        cmd += " moves " + " ".join(PackedStringArray(move_history))
-
-    _send_command(cmd)
+    _send_command(_build_position_command())
     _send_command("go movetime 500")
 
     print("[gui] Player move sent: ", move)
