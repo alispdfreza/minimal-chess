@@ -1,8 +1,17 @@
-# Godot 4 generated cache / editor state
+# Godot generated cache / editor state
 .godot/
 
-# Local backups
+# Local engine binaries
+engine/
+
+# Python bytecode and cache
+__pycache__/
+*.py[cod]
+
+# Temporary files
 *.bak
 *.tmp
 
-engine/
+# Operating system metadata
+.DS_Store
+Thumbs.db
