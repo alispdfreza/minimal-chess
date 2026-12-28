@@ -415,7 +415,7 @@ func _uci_to_position(square: String) -> Vector2i:
 
 
 func _apply_uci_move_to_board(move: String) -> bool:
-    if move.length() < 4:
+    if move.length() < 4 or move.length() > 5:
         return false
 
     var from_position := _uci_to_position(move.substr(0, 2))
@@ -428,8 +428,31 @@ func _apply_uci_move_to_board(move: String) -> bool:
     if moving_piece.is_empty():
         return false
 
+    # En passant: a pawn may capture diagonally onto an empty square.
+    if moving_piece.to_lower() == "p" and from_position.x != to_position.x:
+        if String(board_state.get(to_position, "")).is_empty():
+            board_state[Vector2i(to_position.x, from_position.y)] = ""
+
+    # Castling: move the rook alongside the king.
+    if moving_piece.to_lower() == "k" and abs(to_position.x - from_position.x) == 2:
+        var rook_from := Vector2i(7 if to_position.x > from_position.x else 0, from_position.y)
+        var rook_to := Vector2i(5 if to_position.x > from_position.x else 3, from_position.y)
+        var rook_piece := String(board_state.get(rook_from, ""))
+        if not rook_piece.is_empty():
+            board_state[rook_from] = ""
+            board_state[rook_to] = rook_piece
+
     board_state[from_position] = ""
-    board_state[to_position] = moving_piece
+
+    # UCI promotion suffixes are q, r, b, or n.
+    if move.length() == 5:
+        var promoted_piece := move.substr(4, 1).to_lower()
+        if not ["q", "r", "b", "n"].has(promoted_piece) or moving_piece.to_lower() != "p":
+            return false
+        board_state[to_position] = promoted_piece.to_upper() if moving_piece == "P" else promoted_piece
+    else:
+        board_state[to_position] = moving_piece
+
     return true
 
 
